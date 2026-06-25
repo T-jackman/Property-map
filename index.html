@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1,000+ Acres Property Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#15211b;--panel:#1d2b21;--panel-2:#24382b;--paper:#f5f1e6;--paper-dim:#b9c4ad;
+    --line:#3a4d3e;--blaze:#ff6a13;--blaze-soft:rgba(255,106,19,.22);--bound:#76e02a;}
+  *{box-sizing:border-box;} html,body{height:100%;margin:0;}
+  body{font-family:"Inter",system-ui,sans-serif;color:var(--paper);background:var(--ink);overflow:hidden;}
+  #app{display:flex;height:100vh;width:100vw;position:relative;}
+  #sidebar{width:350px;flex:0 0 350px;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;transition:margin-left .25s ease;z-index:1200;}
+  #map{flex:1;height:100%;background:#0e1611;}
+  header{padding:18px 20px 12px;border-bottom:1px solid var(--line);}
+  .eyebrow{font-family:"Oswald",sans-serif;font-weight:500;letter-spacing:.2em;text-transform:uppercase;font-size:11px;color:var(--blaze);margin:0 0 4px;}
+  h1{font-family:"Oswald",sans-serif;font-weight:600;font-size:22px;line-height:1.05;margin:0;}
+  .stats{display:flex;gap:10px;padding:13px 20px;border-bottom:1px solid var(--line);}
+  .stat{flex:1;} .stat .num{font-family:"Oswald",sans-serif;font-size:20px;line-height:1;}
+  .stat .lab{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--paper-dim);margin-top:5px;}
+  .controls{padding:13px 20px 9px;display:flex;flex-direction:column;gap:8px;}
+  #search,#county{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--ink);color:var(--paper);font-size:14px;font-family:inherit;}
+  #search::placeholder{color:var(--paper-dim);}
+  #search:focus,#county:focus{outline:2px solid var(--blaze);border-color:transparent;}
+  #list{flex:1;overflow-y:auto;padding:4px 12px 12px;}
+  .grp{font-family:"Oswald",sans-serif;letter-spacing:.12em;text-transform:uppercase;font-size:11px;color:var(--paper-dim);padding:12px 12px 5px;position:sticky;top:0;background:var(--panel);}
+  .row{padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:3px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .row:hover{background:var(--panel-2);} .row.active{background:var(--blaze-soft);border-color:var(--blaze);}
+  .row .owner{font-weight:600;font-size:13.5px;line-height:1.25;}
+  .row .sub{font-size:11px;color:var(--paper-dim);margin-top:2px;display:flex;align-items:center;gap:6px;}
+  .row .ac{font-family:"Oswald",sans-serif;font-size:15px;color:var(--blaze);white-space:nowrap;}
+  .row .ac span{font-size:10px;color:var(--paper-dim);}
+  .dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px;background:var(--bound);}
+  .dot.sim{background:transparent;border:1.5px dashed var(--bound);}
+  .empty{padding:24px 14px;color:var(--paper-dim);font-size:13px;text-align:center;}
+  footer{padding:11px 20px;border-top:1px solid var(--line);font-size:10.5px;color:var(--paper-dim);line-height:1.45;}
+  #toggle{position:absolute;top:12px;left:12px;z-index:1300;display:none;background:var(--panel);color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-family:"Oswald",sans-serif;letter-spacing:.1em;text-transform:uppercase;font-size:12px;cursor:pointer;}
+  .map-pin{width:15px;height:15px;background:var(--blaze);border:2.5px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(45deg);box-shadow:0 2px 5px rgba(0,0,0,.5);}
+  #legend{position:absolute;left:14px;bottom:18px;z-index:1100;background:rgba(21,33,27,.88);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:11px;color:var(--paper);line-height:1.5;pointer-events:none;max-width:250px;}
+  #legend .li{display:flex;align-items:center;gap:8px;} #legend .sw{width:20px;height:0;flex:0 0 20px;}
+  #legend .sw.real{border-top:2px solid var(--bound);} #legend .sw.sim{border-top:2px dashed var(--bound);}
+  .leaflet-popup-content-wrapper{background:var(--panel);color:var(--paper);border-radius:10px;border:1px solid var(--line);}
+  .leaflet-popup-tip{background:var(--panel);} .leaflet-popup-content{margin:13px 15px;font-family:"Inter",sans-serif;}
+  .pop-tag{display:inline-block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:20px;margin-bottom:6px;border:1px solid var(--bound);color:var(--bound);}
+  .pop-tag.sim{border-color:var(--blaze);color:var(--blaze);}
+  .pop-owner{font-family:"Oswald",sans-serif;font-size:16px;margin-bottom:6px;line-height:1.2;}
+  .pop-row{font-size:12.5px;margin:3px 0;color:var(--paper-dim);} .pop-row b{color:var(--paper);font-weight:600;}
+  .pop-link{display:inline-block;margin-top:7px;color:var(--blaze);font-size:12px;text-decoration:none;font-weight:600;}
+  .pop-link:hover{text-decoration:underline;}
+  .prop-tip{background:var(--blaze);color:#1b1206;border:none;font-family:"Oswald",sans-serif;font-weight:500;padding:5px 9px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.4);}
+  .prop-tip::before{border-top-color:var(--blaze);} .prop-tip .t-ac{opacity:.8;font-size:11px;}
+  @media (max-width:760px){#sidebar{position:absolute;height:100%;left:0;top:0;}#sidebar.hidden{margin-left:-350px;}#toggle{display:block;}}
+</style></head>
+<body>
+<div id="app">
+  <button id="toggle">&#9776; List</button>
+  <aside id="sidebar">
+    <header><p class="eyebrow">1,000+ Acres</p><h1>Property Map</h1></header>
+    <div class="stats">
+      <div class="stat"><div class="num" id="s-count">&mdash;</div><div class="lab">Tracts</div></div>
+      <div class="stat"><div class="num" id="s-acres">&mdash;</div><div class="lab">Total Acres</div></div>
+      <div class="stat"><div class="num" id="s-ver">&mdash;</div><div class="lab">Verified</div></div>
+    </div>
+    <div class="controls">
+      <input id="search" type="text" placeholder="Search owner or address&hellip;" autocomplete="off">
+      <select id="county"><option value="">All counties</option></select>
+    </div>
+    <div id="list"></div>
+    <footer>Solid green = real parcel boundary from county records (point-in-parcel match, owner&rsquo;s contiguous holding). Acreage in each popup is your figure; the county footprint is shown alongside.</footer>
+  </aside>
+  <div id="map"></div>
+  <div id="legend">
+    <div class="li"><span class="sw real"></span> Verified county boundary</div>
+    <div class="li" style="margin-top:5px;"><span class="sw sim"></span> Simulated (county pending)</div>
+  </div>
+</div>
+<script>
+  let PROPERTIES = [];
+  
+  // Load data from data.json
+  fetch('data.json')
+    .then(response => response.json())
+    .then(data => {
+      PROPERTIES = data;
+      initMap();
+    })
+    .catch(error => {
+      console.error('Error loading data:', error);
+      document.getElementById('list').innerHTML = '<div class="empty">Error loading property data. Please check data.json file.</div>';
+    });
+
+  const fmt = n => Math.round(n).toLocaleString("en-US");
+  
+  function initMap() {
+    const map = L.map("map",{zoomControl:true});
+    const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+    const img1=L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery &copy; Esri"});
+    const img2=L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery &copy; Esri"});
+    const places=L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19});
+    const roads=L.tileLayer(ESRI+"Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:19});
+    const hybrid=L.layerGroup([img1,places,roads]).addTo(map);
+    const topo=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{attribution:"&copy; OpenTopoMap",maxZoom:17});
+    const street=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"&copy; OpenStreetMap",maxZoom:19});
+    L.control.layers({"Satellite + labels":hybrid,"Satellite (plain)":img2,"Topographic":topo,"Street map":street},null,{position:"topright",collapsed:false}).addTo(map);
+    const pinIcon=L.divIcon({html:'<div class="map-pin"></div>',className:"",iconSize:[15,15],iconAnchor:[7,15]});
+    const shapes={},pins={},rows={}; let activeId=null;
+    
+    function baseStyle(sim){return sim?{color:"#76e02a",weight:2,dashArray:"6 5",fillColor:"#76e02a",fillOpacity:.12}
+      :{color:"#76e02a",weight:2,dashArray:null,fillColor:"#76e02a",fillOpacity:.16};}
+    
+    function popupHtml(p){
+      const g="https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lng;
+      let h=p.sim?'<span class="pop-tag sim">Simulated &mdash; county pending</span>':'<span class="pop-tag">Verified boundary</span>';
+      h+='<div class="pop-owner">'+p.owner+'</div>';
+      h+='<div class="pop-row"><b>'+fmt(p.acres)+'</b> acres <span style="opacity:.7">(your record)</span></div>';
+      if(!p.sim && p.match_ac) h+='<div class="pop-row">County footprint: <b>'+fmt(p.match_ac)+'</b> ac</div>';
+      if(p.county) h+='<div class="pop-row">County: <b>'+p.county+'</b></div>';
+      if(p.address) h+='<div class="pop-row">Tax address: '+p.address+'</div>';
+      h+='<div class="pop-row">'+p.lat.toFixed(5)+', '+p.lng.toFixed(5)+'</div>';
+      h+='<a class="pop-link" href="'+g+'" target="_blank" rel="noopener">Open in Google Maps &rarr;</a>';
+      return h;
+    }
+    
+    function setActive(id){
+      if(activeId!==null&&shapes[activeId]){shapes[activeId].setStyle(shapes[activeId]._base);rows[activeId]&&rows[activeId].classList.remove("active");}
+      activeId=id;
+      if(shapes[id]){shapes[id].setStyle({weight:3.5,fillOpacity:.34});shapes[id].bringToFront();
+        rows[id]&&(rows[id].classList.add("active"),rows[id].scrollIntoView({block:"nearest",behavior:"smooth"}));}
+    }
+    
+    function focus(id){const p=PROPERTIES[id],l=shapes[id];setActive(id);
+      map.flyToBounds(l.getBounds(),{padding:[90,90],maxZoom:15,duration:.6});l.openPopup();
+      if(window.innerWidth<=760)document.getElementById("sidebar").classList.add("hidden");}
+    
+    const allB=[];
+    PROPERTIES.forEach((p,id)=>{
+      if(!p.geom) return;
+      const base=baseStyle(p.sim);
+      const layer=L.geoJSON(p.geom,{style:base}).addTo(map);
+      layer._base=base; allB.push(layer.getBounds());
+      layer.bindTooltip('<div>'+p.owner+'</div><div class="t-ac">'+fmt(p.acres)+' ac</div>',{sticky:true,direction:"top",className:"prop-tip",opacity:1});
+      layer.bindPopup(popupHtml(p),{maxWidth:280}); layer.on("click",()=>setActive(id));
+      shapes[id]=layer;
+      pins[id]=L.marker([p.lat,p.lng],{icon:pinIcon}).addTo(map).on("click",()=>focus(id));
+    });
+    
+    if(allB.length){let b=allB[0];for(const x of allB.slice(1))b=b.extend(x);map.fitBounds(b,{padding:[40,40]});}
+    
+    const counties=[...new Set(PROPERTIES.map(p=>p.county).filter(Boolean))].sort();
+    document.getElementById("s-count").textContent=PROPERTIES.length;
+    document.getElementById("s-acres").textContent=fmt(PROPERTIES.reduce((s,p)=>s+p.acres,0));
+    document.getElementById("s-ver").textContent=PROPERTIES.filter(p=>!p.sim).length+"/"+PROPERTIES.length;
+    
+    const sel=document.getElementById("county");
+    counties.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c+" ("+PROPERTIES.filter(p=>p.county===c).length+")";sel.appendChild(o);});
+    
+    const listEl=document.getElementById("list");
+    
+    function render(){
+      const q=document.getElementById("search").value.trim().toLowerCase(),cf=sel.value;
+      listEl.innerHTML="";let shown=0,last=null;
+      PROPERTIES.forEach((p,id)=>{
+        if(!shapes[id]) return;
+        const hay=(p.owner+" "+(p.address||"")+" "+(p.county||"")).toLowerCase();
+        const hit=(!q||hay.includes(q))&&(!cf||p.county===cf);
+        if(hit){shapes[id].addTo(map);pins[id].addTo(map);shown++;
+          if(p.county!==last){last=p.county;const gg=document.createElement("div");gg.className="grp";gg.textContent=p.county+" County";listEl.appendChild(gg);}
+          const row=document.createElement("div");row.className="row"+(id===activeId?" active":"");
+          row.innerHTML='<div><div class="owner">'+p.owner+'</div><div class="sub"><span class="dot'+(p.sim?' sim':'')+'"></span>'+(p.sim?'county pending':'verified')+'</div></div><div class="ac">'+fmt(p.acres)+'<span> ac</span></div>';
+          row.addEventListener("click",()=>focus(id));rows[id]=row;listEl.appendChild(row);
+        }else{if(shapes[id])map.removeLayer(shapes[id]);if(pins[id])map.removeLayer(pins[id]);}
+      });
+      if(!shown){const e=document.createElement("div");e.className="empty";e.textContent="No tracts match.";listEl.appendChild(e);}
+    }
+    
+    document.getElementById("search").addEventListener("input",render);
+    sel.addEventListener("change",render);
+    render();
+    document.getElementById("toggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("hidden"));
+  }
+</script>
+</body>
+</html>
